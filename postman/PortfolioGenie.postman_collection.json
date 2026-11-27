@@ -1,0 +1,380 @@
+{
+  "info": {
+    "_postman_id": "8f2c1d4e-6a7b-4c9d-9e0f-1a2b3c4d5e6f",
+    "name": "PortfolioGenie API",
+    "description": "PortfolioGenie backend API collection.\n\nHow to use:\n1. Set the `baseUrl` collection variable if your server is not on http://localhost:5000.\n2. Run **Auth > Register** or **Auth > Login**. The test script stores the JWT in the `token` variable automatically.\n3. Run the portfolio requests. **Create Portfolio** stores the new portfolio id in `portfolioId`.\n4. **Get Public Portfolio** uses `portfolioId` and needs no token.\n\nSee README.md and API_DOCUMENTATION.md for full details.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "health"]
+            },
+            "description": "Returns API status and MongoDB connection state. No authentication required."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('API is healthy', () => pm.expect(pm.response.json().data.status).to.eql('ok'));",
+                  "pm.test('Database is connected', () => pm.expect(pm.response.json().data.database).to.eql('connected'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Auth",
+      "item": [
+        {
+          "name": "Register",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"fullName\": \"Jane Doe\",\n  \"email\": \"jane@example.com\",\n  \"password\": \"Password123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Creates an account and returns a JWT. Change the email if you run this more than once."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Returns a token', () => pm.expect(body.data.token).to.be.a('string'));",
+                  "pm.test('Never returns a password', () => pm.expect(JSON.stringify(body)).to.not.include('\"password\"'));",
+                  "if (body.data && body.data.token) {",
+                  "  pm.collectionVariables.set('token', body.data.token);",
+                  "  pm.collectionVariables.set('userId', body.data.user.id);",
+                  "  console.log('Saved token and userId to collection variables');",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Login",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"jane@example.com\",\n  \"password\": \"Password123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Logs in with existing credentials and stores the returned JWT in the `token` variable."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Returns a token', () => pm.expect(body.data.token).to.be.a('string'));",
+                  "if (body.data && body.data.token) {",
+                  "  pm.collectionVariables.set('token', body.data.token);",
+                  "  pm.collectionVariables.set('userId', body.data.user.id);",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get Current User",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "description": "Returns the authenticated user's profile. Requires the JWT from Register or Login."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns the current user', () => pm.expect(pm.response.json().data.user).to.have.property('email'));",
+                  "pm.test('Does not expose the password', () => pm.expect(pm.response.json().data.user).to.not.have.property('password'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Portfolios",
+      "item": [
+        {
+          "name": "Create Portfolio",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Senior Full-Stack Developer\",\n  \"headline\": \"I build delightful web products\",\n  \"about\": \"Five years of experience building React and Node.js applications.\",\n  \"profileImage\": \"https://example.com/avatar.png\",\n  \"skills\": [\"JavaScript\", \"React\", \"Node.js\", \"MongoDB\"],\n  \"projects\": [\n    {\n      \"title\": \"PortfolioGenie\",\n      \"description\": \"AI-powered portfolio builder for developers.\",\n      \"technologies\": [\"React\", \"Node.js\", \"MongoDB\"],\n      \"githubUrl\": \"https://github.com/janedoe/portfoliogenie\",\n      \"liveUrl\": \"https://portfoliogenie.example.com\",\n      \"image\": \"https://example.com/project.png\"\n    }\n  ],\n  \"experience\": [\n    {\n      \"company\": \"Acme Corp\",\n      \"position\": \"Frontend Developer\",\n      \"description\": \"Built and maintained customer-facing dashboards.\",\n      \"startDate\": \"2022-01-15\",\n      \"endDate\": \"2024-06-30\"\n    }\n  ],\n  \"education\": [\n    {\n      \"institution\": \"State University\",\n      \"degree\": \"BSc\",\n      \"field\": \"Computer Science\",\n      \"startDate\": \"2018-09-01\",\n      \"endDate\": \"2022-05-20\"\n    }\n  ],\n  \"socialLinks\": {\n    \"github\": \"https://github.com/janedoe\",\n    \"linkedin\": \"https://linkedin.com/in/janedoe\",\n    \"website\": \"https://janedoe.dev\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/portfolios",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portfolios"]
+            },
+            "description": "Creates the authenticated user's portfolio (one per user). Stores the id in `portfolioId`."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "if (body.data && body.data.portfolio) {",
+                  "  pm.collectionVariables.set('portfolioId', body.data.portfolio.id);",
+                  "  pm.test('Owner is the authenticated user', () => pm.expect(body.data.portfolio.user).to.eql(pm.collectionVariables.get('userId')));",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get My Portfolio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/portfolios/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portfolios", "me"]
+            },
+            "description": "Returns the authenticated user's portfolio. A 404 means the user has not created one yet."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns a portfolio', () => pm.expect(pm.response.json().data.portfolio).to.have.property('title'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Update My Portfolio",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"title\": \"Lead Full-Stack Engineer\",\n  \"skills\": [\"TypeScript\", \"React\", \"Node.js\", \"MongoDB\", \"AWS\"],\n  \"socialLinks\": {\n    \"website\": \"https://janedoe.dev\"\n  }\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/portfolios/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portfolios", "me"]
+            },
+            "description": "Partially updates the authenticated user's portfolio. Arrays are replaced, not merged."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Title was updated', () => pm.expect(pm.response.json().data.portfolio.title).to.eql('Lead Full-Stack Engineer'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Get Public Portfolio",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/api/portfolios/{{portfolioId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portfolios", "{{portfolioId}}"]
+            },
+            "description": "Public read-only portfolio. No token required. The owner object exposes only fullName, profileImage and githubUsername."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Owner is populated', () => pm.expect(body.data.portfolio.user).to.be.an('object'));",
+                  "pm.test('Owner email is not exposed', () => pm.expect(body.data.portfolio.user).to.not.have.property('email'));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        },
+        {
+          "name": "Delete My Portfolio",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/portfolios/me",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "portfolios", "me"]
+            },
+            "description": "Deletes the authenticated user's portfolio. Does not delete the account."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Returns the deleted id', () => pm.expect(pm.response.json().data).to.have.property('id'));",
+                  "pm.collectionVariables.unset('portfolioId');"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Uploads",
+      "item": [
+        {
+          "name": "Upload Image",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "auth": {
+              "type": "bearer",
+              "bearer": [{ "key": "token", "value": "{{token}}", "type": "string" }]
+            },
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "image",
+                  "type": "file",
+                  "src": [],
+                  "description": "JPEG, PNG, WEBP or GIF, max 5 MB."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/uploads/image",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "uploads", "image"]
+            },
+            "description": "Uploads an image and returns an absolute URL to use in profileImage or projects[].image. Choose a file in the Body > form-data tab."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 201', () => pm.response.to.have.status(201));",
+                  "pm.test('Returns a URL', () => pm.expect(pm.response.json().data.url).to.match(/^https?:\\/\\/.+\\/uploads\\//));"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    }
+  ],
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000", "type": "string" },
+    { "key": "token", "value": "", "type": "string" },
+    { "key": "portfolioId", "value": "", "type": "string" },
+    { "key": "userId", "value": "", "type": "string" }
+  ]
+}
