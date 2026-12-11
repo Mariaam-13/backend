@@ -6,6 +6,8 @@ const morgan = require('morgan');
 
 const { env } = require('./config/env');
 const { corsOptions } = require('./config/cors');
+const mongoose = require('mongoose');
+const { connectDB } = require('./config/db');
 const routes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/error.middleware');
 
@@ -36,6 +38,28 @@ if (env.nodeEnv === 'development') {
 
 // Serve uploaded images: http://localhost:5000/uploads/<filename>
 
+
+// Make sure MongoDB is connected before any API route runs (needed on Vercel,
+// where there is no server.js to connect at startup). /api/health is skipped
+// so it can always report the real database state.
+let dbPromise = null;
+app.use(async (req, res, next) => {
+  if (req.path === '/api/health' || req.path === '/') return next();
+  if (mongoose.connection.readyState === 1) return next();
+  try {
+    if (!dbPromise) {
+      dbPromise = connectDB().catch((error) => {
+        dbPromise = null;
+        throw error;
+      });
+    }
+    await dbPromise;
+    return next();
+  } catch (error) {
+    console.error('[db] Connection failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Database connection failed' });
+  }
+});
 
 app.get('/', (req, res) => {
   res.json({

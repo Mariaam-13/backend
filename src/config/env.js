@@ -1,66 +1,81 @@
 const path = require('path');
-const dotenv = require('dotenv');
+const express = require('express');
+const cors = require('cors');
+const helmet = require('helmet');
+const morgan = require('morgan');
 
-// Load backend/.env regardless of the directory the process was started from.
-dotenv.config({ path: path.resolve(__dirname, '../../.env') });
+const { env } = require('./config/env');
+const { corsOptions } = require('./config/cors');
+const mongoose = require('mongoose');
+const { connectDB } = require('./config/db');
+const routes = require('./routes');
+const { notFound, errorHandler } = require('./middleware/error.middleware');
 
-const toPositiveInt = (value, fallback) => {
-  const parsed = Number.parseInt(value, 10);
-  return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback;
-};
+const app = express();
 
-const env = {
-  nodeEnv: process.env.NODE_ENV || 'development',
-  port: toPositiveInt(process.env.PORT, 5000),
-  mongoUri: process.env.MONGO_URI || '',
-  jwtSecret: process.env.JWT_SECRET || '',
-  jwtExpiresIn: process.env.JWT_EXPIRES_IN || '7d',
-  // CLIENT_URL may contain several comma-separated origins.
-  clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
-  bcryptSaltRounds: toPositiveInt(process.env.BCRYPT_SALT_ROUNDS, 12),
-  maxUploadSizeMb: toPositiveInt(process.env.MAX_UPLOAD_SIZE_MB, 5),
+// Behind a single reverse proxy (Render, Heroku, Nginx), trust its forwarded
+// client IP so rate limiting works. Do not trust forwarding headers in local
+// development, where they could be spoofed.
+if (env.nodeEnv === 'production') {
+  app.set('trust proxy', 1);
+}
 
-  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
-  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
-  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
+app.use(
+  helmet({
+    // Allow the React app to load uploaded images from another origin.
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
+app.use(cors(corsOptions));
 
-};
+// JSON body parsing with a sane limit (images go through multipart uploads).
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true, limit: '1mb' }));
 
-/**
- * Fails fast with a readable message when critical configuration is missing.
- * Called from server.js (not at import time) so tests and scripts can set
- * environment variables first.
- */
-const assertEnv = () => {
-  const missing = ['MONGO_URI', 'JWT_SECRET'].filter((key) => !process.env[key]);
+if (env.nodeEnv === 'development') {
+  app.use(morgan('dev'));
+}
 
-  if (missing.length > 0) {
-    throw new Error(
-      `Missing required environment variable(s): ${missing.join(', ')}. ` +
-        'Copy .env.example to .env and fill in the values.'
-    );
+// Serve uploaded images: http://localhost:5000/uploads/<filename>
+
+
+// Make sure MongoDB is connected before any API route runs (needed on Vercel,
+// where there is no server.js to connect at startup). /api/health is skipped
+// so it can always report the real database state.
+let dbPromise = null;
+app.use(async (req, res, next) => {
+  if (req.path === '/api/health' || req.path === '/') return next();
+  if (mongoose.connection.readyState === 1) return next();
+  try {
+    if (!dbPromise) {
+      dbPromise = connectDB().catch((error) => {
+        dbPromise = null;
+        throw error;
+      });
+    }
+    await dbPromise;
+    return next();
+  } catch (error) {
+    console.error('[db] Connection failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Database connection failed' });
   }
+});
 
-  if (env.jwtSecret.length < 32) {
-    throw new Error('JWT_SECRET must be at least 32 characters long. Generate one with: node -e "console.log(require(\'crypto\').randomBytes(48).toString(\'hex\'))"');
-  }
+app.get('/', (req, res) => {
+  res.json({
+    success: true,
+    message: 'PortfolioGenie API',
+    data: {
+      version: '1.0.0',
+      documentation: 'See README.md and API_DOCUMENTATION.md',
+      health: '/api/health',
+    },
+  });
+});
 
-  if (env.nodeEnv === 'production' && env.clientUrl.includes('localhost')) {
-    // eslint-disable-next-line no-console
-    console.warn('[config] CLIENT_URL still points at localhost while NODE_ENV=production.');
-  }
+app.use('/api', routes);
 
-  const missingCloudinary = [
-    'CLOUDINARY_CLOUD_NAME',
-    'CLOUDINARY_API_KEY',
-    'CLOUDINARY_API_SECRET',
-  ].filter((key) => !process.env[key]);
-  
-  if (missingCloudinary.length > 0) {
-    throw new Error(
-      `Missing Cloudinary environment variables: ${missingCloudinary.join(', ')}`
-    );
-  }
-};
+app.use(notFound);
+app.use(errorHandler);
 
-module.exports = { env, assertEnv };
+module.exports = app;
