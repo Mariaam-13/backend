@@ -65,6 +65,7 @@ const buildPortfolioRules = ({ partial }) => {
   const required = !partial;
 
   return [
+    stringField('fullName', 'Full name', { required, min: 1, max: 120 }),
     stringField('title', 'Portfolio title', { required, min: 1, max: 120 }),
     stringField('headline', 'Headline', { max: 160 }),
     stringField('about', 'About', { max: 5000 }),
@@ -75,8 +76,8 @@ const buildPortfolioRules = ({ partial }) => {
     body('projects').optional().isArray().withMessage('Projects must be an array'),
     body('projects.*').optional().isObject().withMessage('Each project must be an object'),
 
-    stringField('projects.*.title', 'Project title', { required, max: 120 }),
-    stringField('projects.*.description', 'Project description', { required, max: 2000 }),
+    stringField('projects.*.title', 'Project title', { required: true, min: 1, max: 120 }),
+    stringField('projects.*.description', 'Project description', { required: true, min: 1, max: 2000 }),
     ...optionalStringArray('projects.*.technologies', 'Technologies', 40),
     optionalUrl('projects.*.githubUrl', 'Project GitHub URL'),
     optionalUrl('projects.*.liveUrl', 'Project live URL'),
@@ -85,8 +86,8 @@ const buildPortfolioRules = ({ partial }) => {
     body('experience').optional().isArray().withMessage('Experience must be an array'),
     body('experience.*').optional().isObject().withMessage('Each experience entry must be an object'),
 
-    stringField('experience.*.company', 'Company', { required, max: 120 }),
-    stringField('experience.*.position', 'Position', { required, max: 120 }),
+    stringField('experience.*.company', 'Company', { required: true, min: 1, max: 120 }),
+    stringField('experience.*.position', 'Position', { required: true, min: 1, max: 120 }),
     stringField('experience.*.description', 'Experience description', { max: 2000 }),
     optionalDate('experience.*.startDate', 'Experience start date'),
     optionalDate('experience.*.endDate', 'Experience end date'),
@@ -94,8 +95,8 @@ const buildPortfolioRules = ({ partial }) => {
     body('education').optional().isArray().withMessage('Education must be an array'),
     body('education.*').optional().isObject().withMessage('Each education entry must be an object'),
 
-    stringField('education.*.institution', 'Institution', { required, max: 160 }),
-    stringField('education.*.degree', 'Degree', { required, max: 120 }),
+    stringField('education.*.institution', 'Institution', { required: true, min: 1, max: 160 }),
+    stringField('education.*.degree', 'Degree', { required: true, min: 1, max: 120 }),
     stringField('education.*.field', 'Field of study', { max: 120 }),
     optionalDate('education.*.startDate', 'Education start date'),
     optionalDate('education.*.endDate', 'Education end date'),

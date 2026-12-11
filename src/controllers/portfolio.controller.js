@@ -12,18 +12,22 @@ const createPortfolio = asyncHandler(async (req, res) => {
   });
 });
 
-const getMyPortfolio = asyncHandler(async (req, res) => {
-  const portfolio = await portfolioService.getMyPortfolio(req.userId);
+const getMyPortfolios = asyncHandler(async (req, res) => {
+  const portfolios = await portfolioService.getMyPortfolios(req.userId);
 
   return sendSuccess(res, {
     statusCode: 200,
-    message: 'Portfolio retrieved successfully',
-    data: { portfolio },
+    message: 'Portfolios retrieved successfully',
+    data: { portfolios },
   });
 });
 
-const updateMyPortfolio = asyncHandler(async (req, res) => {
-  const portfolio = await portfolioService.updateMyPortfolio(req.userId, req.body);
+const updatePortfolio = asyncHandler(async (req, res) => {
+  const portfolio = await portfolioService.updateMyPortfolio(
+    req.userId,
+    req.params.id,
+    req.body
+  );
 
   return sendSuccess(res, {
     statusCode: 200,
@@ -32,8 +36,11 @@ const updateMyPortfolio = asyncHandler(async (req, res) => {
   });
 });
 
-const deleteMyPortfolio = asyncHandler(async (req, res) => {
-  const deleted = await portfolioService.deleteMyPortfolio(req.userId);
+const deletePortfolio = asyncHandler(async (req, res) => {
+  const deleted = await portfolioService.deleteMyPortfolio(
+    req.userId,
+    req.params.id
+  );
 
   return sendSuccess(res, {
     statusCode: 200,
@@ -54,8 +61,8 @@ const getPublicPortfolio = asyncHandler(async (req, res) => {
 
 module.exports = {
   createPortfolio,
-  getMyPortfolio,
-  updateMyPortfolio,
-  deleteMyPortfolio,
+  getMyPortfolios,
+  updatePortfolio,
+  deletePortfolio,
   getPublicPortfolio,
 };

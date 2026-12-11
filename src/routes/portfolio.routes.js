@@ -1,28 +1,50 @@
 const express = require('express');
+
 const {
   createPortfolio,
-  getMyPortfolio,
-  updateMyPortfolio,
-  deleteMyPortfolio,
+  getMyPortfolios,
+  updatePortfolio,
+  deletePortfolio,
   getPublicPortfolio,
 } = require('../controllers/portfolio.controller');
+
 const {
   createPortfolioRules,
   updatePortfolioRules,
   ensurePortfolioUpdatePayload,
 } = require('../validators/portfolio.validator');
+
 const validate = require('../middleware/validate.middleware');
 const { protect } = require('../middleware/auth.middleware');
 
 const router = express.Router();
 
-// /me routes must be declared before /:id so "me" is never parsed as an id.
-router.post('/', protect, createPortfolioRules, validate, createPortfolio);
-router.get('/me', protect, getMyPortfolio);
-router.put('/me', protect, ensurePortfolioUpdatePayload, updatePortfolioRules, validate, updateMyPortfolio);
-router.delete('/me', protect, deleteMyPortfolio);
+// Create a new portfolio
+router.post(
+  '/',
+  protect,
+  createPortfolioRules,
+  validate,
+  createPortfolio
+);
 
-// Public portfolio - no authentication required.
+// Get all portfolios belonging to the logged-in user
+router.get('/my', protect, getMyPortfolios);
+
+// Update a specific portfolio
+router.put(
+  '/:id',
+  protect,
+  ensurePortfolioUpdatePayload,
+  updatePortfolioRules,
+  validate,
+  updatePortfolio
+);
+
+// Delete a specific portfolio
+router.delete('/:id', protect, deletePortfolio);
+
+// Get a public portfolio
 router.get('/:id', getPublicPortfolio);
 
 module.exports = router;

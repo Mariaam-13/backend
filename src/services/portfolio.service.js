@@ -16,14 +16,6 @@ const assertValidPortfolioId = (id) => {
  * JWT middleware, never from the request body.
  */
 const createPortfolio = async (userId, payload) => {
-  const existing = await Portfolio.findOne({ user: userId });
-  if (existing) {
-    throw new ApiError(
-      409,
-      'You already have a portfolio. Use PUT /api/portfolios/me to update it.'
-    );
-  }
-
   const portfolio = await Portfolio.create({
     ...sanitizePortfolioPayload(payload),
     user: userId,
@@ -32,32 +24,43 @@ const createPortfolio = async (userId, payload) => {
   return portfolio;
 };
 
-const getMyPortfolio = async (userId) => {
-  const portfolio = await Portfolio.findOne({ user: userId });
-  if (!portfolio) {
-    throw new ApiError(404, NOT_FOUND_MESSAGE);
-  }
-  return portfolio;
+const getMyPortfolios = async (userId) => {
+  const portfolios = await Portfolio.find({ user: userId })
+    .sort({ createdAt: -1 });
+
+  return portfolios;
 };
 
-const updateMyPortfolio = async (userId, payload) => {
-  const portfolio = await Portfolio.findOne({ user: userId });
+const updateMyPortfolio = async (userId, portfolioId, payload) => {
+  assertValidPortfolioId(portfolioId);
+
+  const portfolio = await Portfolio.findOne({
+    _id: portfolioId,
+    user: userId,
+  });
+
   if (!portfolio) {
-    throw new ApiError(404, NOT_FOUND_MESSAGE);
+    throw new ApiError(404, 'Portfolio not found');
   }
 
-  // set() + save() runs full schema validation on the merged document.
   portfolio.set(sanitizePortfolioPayload(payload));
   await portfolio.save();
 
   return portfolio;
 };
 
-const deleteMyPortfolio = async (userId) => {
-  const portfolio = await Portfolio.findOneAndDelete({ user: userId });
+const deleteMyPortfolio = async (userId, portfolioId) => {
+  assertValidPortfolioId(portfolioId);
+
+  const portfolio = await Portfolio.findOneAndDelete({
+    _id: portfolioId,
+    user: userId,
+  });
+
   if (!portfolio) {
-    throw new ApiError(404, NOT_FOUND_MESSAGE);
+    throw new ApiError(404, 'Portfolio not found');
   }
+
   return { id: portfolio._id.toString() };
 };
 
@@ -82,7 +85,7 @@ const getPublicPortfolio = async (portfolioId) => {
 
 module.exports = {
   createPortfolio,
-  getMyPortfolio,
+  getMyPortfolios,
   updateMyPortfolio,
   deleteMyPortfolio,
   getPublicPortfolio,

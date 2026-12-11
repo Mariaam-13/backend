@@ -8,6 +8,7 @@ const urlValidator = {
 
 const projectSchema = new mongoose.Schema(
   {
+   
     title: {
       type: String,
       required: [true, 'Project title is required'],
@@ -55,13 +56,6 @@ const experienceSchema = new mongoose.Schema(
     endDate: {
       type: Date,
       default: null,
-      validate: {
-        validator(value) {
-          if (!value || !this.startDate) return true;
-          return value >= this.startDate;
-        },
-        message: 'End date cannot be earlier than start date',
-      },
     },
   },
   { _id: true }
@@ -91,13 +85,6 @@ const educationSchema = new mongoose.Schema(
     endDate: {
       type: Date,
       default: null,
-      validate: {
-        validator(value) {
-          if (!value || !this.startDate) return true;
-          return value >= this.startDate;
-        },
-        message: 'End date cannot be earlier than start date',
-      },
     },
   },
   { _id: true }
@@ -114,11 +101,16 @@ const socialLinksSchema = new mongoose.Schema(
 
 const portfolioSchema = new mongoose.Schema(
   {
+    fullName: {
+      type: String,
+      required: [true, 'Full name is required'],
+      trim: true,
+      maxlength: [120, 'Full name cannot exceed 120 characters'],
+    },
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'User',
       required: [true, 'A portfolio must belong to a user'],
-      unique: true,
       index: true,
     },
     title: {
