@@ -1,8 +1,10 @@
 const { env } = require('./env');
 const ApiError = require('../utils/ApiError');
 
-const allowedOrigins = env.clientUrl
-  .split(',')
+const allowedOrigins = [
+  ...env.clientUrl.split(','),
+  'https://portfolio-genie-two.vercel.app',
+]
   .map((origin) => origin.trim().replace(/\/$/, ''))
   .filter(Boolean);
 

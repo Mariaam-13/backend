@@ -19,6 +19,11 @@ const env = {
   clientUrl: process.env.CLIENT_URL || 'http://localhost:5173',
   bcryptSaltRounds: toPositiveInt(process.env.BCRYPT_SALT_ROUNDS, 12),
   maxUploadSizeMb: toPositiveInt(process.env.MAX_UPLOAD_SIZE_MB, 5),
+
+  cloudinaryCloudName: process.env.CLOUDINARY_CLOUD_NAME || '',
+  cloudinaryApiKey: process.env.CLOUDINARY_API_KEY || '',
+  cloudinaryApiSecret: process.env.CLOUDINARY_API_SECRET || '',
+
 };
 
 /**
@@ -43,6 +48,18 @@ const assertEnv = () => {
   if (env.nodeEnv === 'production' && env.clientUrl.includes('localhost')) {
     // eslint-disable-next-line no-console
     console.warn('[config] CLIENT_URL still points at localhost while NODE_ENV=production.');
+  }
+
+  const missingCloudinary = [
+    'CLOUDINARY_CLOUD_NAME',
+    'CLOUDINARY_API_KEY',
+    'CLOUDINARY_API_SECRET',
+  ].filter((key) => !process.env[key]);
+  
+  if (missingCloudinary.length > 0) {
+    throw new Error(
+      `Missing Cloudinary environment variables: ${missingCloudinary.join(', ')}`
+    );
   }
 };
 

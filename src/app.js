@@ -8,7 +8,6 @@ const { env } = require('./config/env');
 const { corsOptions } = require('./config/cors');
 const routes = require('./routes');
 const { notFound, errorHandler } = require('./middleware/error.middleware');
-const { uploadDir } = require('./middleware/upload.middleware');
 
 const app = express();
 
@@ -36,13 +35,7 @@ if (env.nodeEnv === 'development') {
 }
 
 // Serve uploaded images: http://localhost:5000/uploads/<filename>
-app.use(
-  '/uploads',
-  express.static(uploadDir, {
-    maxAge: '1d',
-    fallthrough: true,
-  })
-);
+
 
 app.get('/', (req, res) => {
   res.json({
