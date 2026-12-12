@@ -113,6 +113,15 @@ const portfolioSchema = new mongoose.Schema(
       required: [true, 'A portfolio must belong to a user'],
       index: true,
     },
+
+    slug: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      unique: true,
+      sparse: true,
+    },
+    
     title: {
       type: String,
       required: [true, 'Portfolio title is required'],
